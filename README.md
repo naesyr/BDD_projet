@@ -1,138 +1,154 @@
-BDD_projet
+# Projet XTI107 - Bases de données 1 : Concepts de base
 
-Projet du cours XTI107 / Base de données 1 : Concepts de base
+**Sujet n°1 : Plateforme Capture The Flag (CTF)**  
+**Membres du groupe :** *(à compléter : Nom Prénom, Nom Prénom)*
 
-Sujet n°1 : Capture The Flag (CTF)
+---
 
-Binôme : (à compléter : noms des membres)
+## Sommaire
+1. [Présentation du sujet](#1-présentation-du-sujet)
+2. [Modèle Conceptuel de Données (MCD)](#2-modèle-conceptuel-de-données-mcd)
+3. [Justification des choix de modélisation](#3-justification-des-choix-de-modélisation)
+4. [Justification de la 3ème Forme Normale (3FN)](#4-justification-de-la-3ème-forme-normale-3fn)
+5. [Règles de gestion non exprimables dans le MCD](#5-règles-de-gestion-non-exprimables-dans-le-mcd)
+6. [Améliorations apportées](#6-améliorations-apportées)
+7. [Dictionnaire de données](#7-dictionnaire-de-données)
+8. [Organisation du dépôt](#8-organisation-du-dépôt)
 
-Sommaire
-1)Présentation du sujet
-2)MCD
-3)Choix de modélisation
-4)Règles de gestion non exprimables dans le MCD
-5)Justification de la 3FN
-6)Améliorations apportées
-7)Dictionnaire de données
-8)Organisation du dépôt
+---
 
-1. Présentation du sujet:
-Une association étudiante de cybersécurité souhaite organiser des CTF toute l'année. La base de données doit gérer les participants (joueurs et organisateurs), les équipes, les événements, les épreuves (avec leur flag haché et leurs indices), les soumissions de flags, et permettre de calculer le score et le classement de chaque événement.
+## 1. Présentation du sujet
 
-2. MCD:
-Le MCD a été produit avec Graphviz (notation MERISE : entités en bleu, associations en orange, identifiants soulignés). Le fichier source est Sujet1_CTF/MCD_CTF.gv, le schéma est disponible en MCD_CTF.png et MCD_CTF.svg.
+Une association étudiante de cybersécurité souhaite développer une plateforme web pour organiser des compétitions **CTF (Capture The Flag)** tout au long de l'année. 
 
-MCD du sujet CTF
+La base de données doit gérer :
+* Les **participants** (divisés exclusivement en *joueurs* et *organisateurs*) ;
+* Les **équipes** (1 à 5 joueurs, dirigées par un capitaine) ;
+* Les **événements** et leurs **épreuves** (classées par domaine et difficulté, avec flag haché et indices payants en points) ;
+* Les **soumissions** de flags et le calcul dynamique des **scores et classements**.
 
-Lecture des cardinalités : 0,N = zéro à plusieurs ; 1,N = un à plusieurs ; 0,1 = au plus un ; 1,1 = exactement un. La cardinalité est notée du côté de l'entité, vue depuis l'association.
+---
 
-3. Choix de modélisation:
+## 2. Modèle Conceptuel de Données (MCD)
 
-3.1 Une spécialisation plutôt qu'un attribut « rôle »:
-Un participant est soit joueur, soit organisateur, jamais les deux. Un attribut role dans PARTICIPANT serait plus court, mais il ne permettrait pas de garantir par la structure que « un événement est créé par un organisateur » ou que « une équipe est créée par un joueur » : n'importe quel participant pourrait être référencé. Avec une spécialisation exclusive et totale (XT), JOUEUR et ORGANISATEUR portent leurs propres associations, et le type de la clé étrangère impose le bon rôle. Elle évite aussi des associations qui seraient inutilisables pour la moitié des participants.
+Le MCD a été réalisé avec **Looping**. 
 
-3.2 SOUMISSION est une entité, pas une association entre JOUEUR et EPREUVE:
-Une association N-N entre JOUEUR et EPREUVE est identifiée par le couple (joueur, épreuve) : un joueur ne pourrait l'instancier qu'une seule fois. Or il peut tenter plusieurs fois la même épreuve. Faire de la soumission une entité, avec son propre identifiant, permet de conserver chaque tentative (date et heure, flag proposé, résultat) et d'en avoir autant que nécessaire pour un même couple joueur/épreuve.
+![MCD du sujet CTF](Sujet1_CTF/MCD_CTF.png)
 
-3.3 INSCRIPTION est une entité, pas une association EQUIPE–EVENEMENT avec attributs:
-L'inscription d'une équipe à un événement est une association N-N à première vue. Mais elle porte aussi une disqualification (date, motif) décidée par un organisateur précis, et c'est à elle que se rattachent les indices débloqués. Une association ne peut pas être reliée à une autre entité (ORGANISATEUR, INDICE) : la transformer en entité permet de relier directement à l'inscription la disqualification et le déblocage d'indices. Cela garantit aussi qu'un déblocage d'indice est toujours fait par une équipe dans un événement où elle est inscrite, et pas par une équipe quelconque. L'unicité du couple (équipe, événement) est alors assurée par une contrainte UNIQUE en partie 2.
+> **Lecture des cardinalités :** `0,n` (zéro à plusieurs), `1,n` (un à plusieurs), `0,1` (au plus un), `1,1` (exactement un). L'identifiant relatif `(R)` indique une dépendance identifiante (ex. : un indice dépend de son épreuve).
 
-3.4 La disqualification est portée par l'association DISQUALIFIER:
-La disqualification est optionnelle (cardinalité 0,1 côté INSCRIPTION) : une inscription est disqualifiée au plus une fois. Les deux informations demandées (date et motif) dépendent uniquement de cette inscription ; les mettre sur l'association DISQUALIFIER permet en plus de savoir quel organisateur a pris la décision, ce que l'énoncé n'exige pas mais qui est utile en cas de contestation. Le classement exclut simplement les inscriptions pour lesquelles une disqualification existe.
+---
 
-3.5 L'adhésion à une équipe est une association avec attribut:
-APPARTENIR (JOUEUR 0,1 – EQUIPE 1,N) porte date_adhesion : la date n'a de sens que pour le couple joueur/équipe, ni le joueur seul, ni l'équipe seule ne la déterminent. La cardinalité 0,1 côté joueur traduit « une seule équipe à la fois, ou aucune ». Le capitaine est modélisé à part par CREER_EQUIPE (JOUEUR 0,N – EQUIPE 1,1) : l'énoncé dit qu'il est créé par un seul joueur qui en devient le capitaine, donc créateur et capitaine sont la même personne et une seule association suffit.
+## 3. Justification des choix de modélisation
 
-3.6 Domaine : une entité ; difficulté : un attribut:
-Les domaines (Web, Crypto, Forensics…) sont identifiés par un nom unique et peuvent évoluer (nouveau domaine à ajouter, nom à corriger). Une entité DOMAINE évite de répéter le texte dans chaque épreuve : un changement de nom se fait en un seul endroit.
-Les niveaux de difficulté sont trois valeurs fixes sans aucune information associée. Une entité n'apporterait rien de plus qu'une contrainte de domaine (facile, moyen, difficile), c'est pourquoi difficulte reste un attribut d'EPREUVE.
+Conformément aux consignes, voici les raisons qui ont motivé nos choix structurants :
 
-3.7 Aucun score ni classement stocké:
-Le score d'une équipe (somme des points des épreuves validées moins le coût des indices débloqués) et le classement se déduisent des données existantes. Les stocker créerait une redondance (donnée calculée) à maintenir à chaque soumission et à chaque déblocage, avec un risque d'incohérence. Ils seront obtenus par requête SQL en partie 2. Pour qu'une épreuve ne soit comptée qu'une fois par équipe, la requête prend pour chaque couple (équipe, épreuve) la première soumission valide. Le départage en cas d'égalité utilise la date de cette dernière validation, qui est déjà dans SOUMISSION.
+* **Séparer `JOUEUR` et `ORGANISATEUR` de `PARTICIPANT` plutôt qu'un simple attribut `role` :**  
+  Un participant n'a qu'un seul rôle. Créer deux entités distinctes reliées à `PARTICIPANT` permet de garantir structurellement qu'un événement ou une épreuve est créé uniquement par un *organisateur*, et qu'une équipe ou une soumission est réalisée uniquement par un *joueur*. Cela évite d'avoir des clés étrangères pointant vers des participants au mauvais rôle.
 
-3.8 Pourquoi est_valide est conservé alors qu'il pourrait être recalculé:
-En théorie, le résultat se recalcule en comparant le hash du flag proposé avec flag_hash. On le conserve malgré tout parce que l'énoncé le demande et parce qu'il garde l'historique exact même si le flag d'une épreuve est corrigé par la suite, et accélère les requêtes de classement.
+* **Modéliser `SOUMISSION` comme une entité plutôt qu'une association :**  
+  Une association classique entre `JOUEUR` et `EPREUVE` ne permettrait d'enregistrer qu'une seule tentative par couple (joueur, épreuve). Transformer `SOUMISSION` en entité avec son propre identifiant (`id_soumission`) permet de conserver l'historique complet de toutes les tentatives (valides ou invalides) d'un même joueur sur une même épreuve.
 
-3.9 Mots de passe et flags hachés:
-mot_de_passe_hash et flag_hash sont des chaînes de longueur fixe (par ex. SHA-256 en hexadécimal : CHAR(64)). Aucune donnée en clair n'est stockée pour ces deux attributs. Le flag_propose d'une soumission est en revanche conservé tel quel, comme demandé dans l'énoncé.
+* **Modéliser `INSCRIPTION` comme une entité (ou relier la disqualification à l'inscription) :**  
+  Plutôt que d'utiliser une simple association N-N entre `EQUIPE` et `EVENEMENT`, passer par une entité dédiée (ou associer `DISQUALIFICATION` au couple équipe/événement) permet de rattacher directement une éventuelle disqualification (date, motif et organisateur décisionnaire) à une participation précise, sans dupliquer l'équipe ou l'événement.
 
-4. Règles de gestion non exprimables dans le MCD:
-Certaines règles de l'énoncé ne peuvent pas être représentées par des cardinalités. Elles seront implémentées en partie 2 (contraintes CHECK, UNIQUE, déclencheurs ou requêtes de contrôle).
+* **Créer une entité `DOMAINE`, mais garder `niveau_difficulte` en attribut :**  
+  Les domaines (Web, Crypto, Forensics, OSINT...) sont évolutifs. Les isoler dans une entité `DOMAINE` évite la redondance textuelle et facilite l'ajout ou le renommage d'une catégorie. À l'inverse, la difficulté n'a que trois valeurs fixes (`facile`, `moyen`, `difficile`) sans données associées : un simple attribut contraint suffit.
 
-#	Règle	Traduction prévue
-R1	Une équipe compte entre 1 et 5 membres (le min. est vérifié par 1,N)	Déclencheur limitant à 5 adhésions par équipe
-R2	Le capitaine fait partie de son équipe	Contrôle : le créateur doit être adhérent de l'équipe (insertion en transaction : équipe puis adhésion)
-R3	Pseudo, e-mail, nom d'équipe, nom de domaine uniques	UNIQUE
-R4	Une équipe ne s'inscrit qu'une fois à un même événement	UNIQUE (id_equipe, id_evenement) sur INSCRIPTION
-R5	La fin d'un événement est postérieure à son début	CHECK (date_heure_fin > date_heure_debut)
-R6	La difficulté vaut facile, moyen ou difficile	CHECK (difficulte IN (...))
-R7	Un joueur ne soumet que pour un événement où son équipe est inscrite	Déclencheur : l'équipe du joueur doit avoir une INSCRIPTION à l'événement de l'épreuve visée
-R8	Un indice n'est débloqué que pour une épreuve de l'événement de l'inscription	Déclencheur ou contrôle de cohérence
-R9	Une épreuve est comptée une seule fois par équipe	Requête de score (première validation par équipe et épreuve)
-R10	Points et coûts sont positifs	CHECK (points > 0), CHECK (cout_points >= 0)
-R11	Un événement a au moins une épreuve (1,N)	Contrôle applicatif à la création
-5. Justification de la 3FN
+* **Ne pas stocker le score ni le classement :**  
+  Le score d'une équipe (somme des points des épreuves résolues moins le coût des indices débloqués) et son rang sont des données calculables. Ne pas les stocker évite toute redondance et tout risque d'incohérence lors d'une nouvelle soumission ou d'une disqualification. Ils seront calculés dynamiquement via des requêtes SQL en Partie 2.
 
-La 1FN est respectée : tous les attributs sont atomiques (pas de liste de membres ni d'indices dans une même colonne) et chaque entité a un identifiant.
+* **Conserver le résultat (`resultat` / `est_valide`) dans `SOUMISSION` :**  
+  Bien que l'on puisse théoriquement comparer le hash du flag proposé au `flag_hash` de l'épreuve, stocker le résultat de la tentative permet de figer l'historique (même si le flag d'une épreuve est modifié ultérieurement par un organisateur) et d'accélérer les requêtes de classement.
 
-La 2FN est respectée : tous les identifiants sont simples (un seul attribut id_...), donc aucun attribut ne peut dépendre d'une partie seulement de l'identifiant.
+---
 
-La 3FN est respectée : dans chaque entité, aucun attribut non-clé ne dépend d'un autre attribut non-clé. Les points qui auraient pu poser problème ont été traités :
+## 4. Justification de la 3ème Forme Normale (3FN)
 
-le nom du domaine n'est pas copié dans EPREUVE : il dépend de id_domaine, d'où l'entité DOMAINE ;
-l'événement d'une épreuve ou d'un indice n'est pas répété : l'événement découle de l'épreuve (CONTENIR), et l'indice dépend de l'épreuve (COMPORTER) ;
-le score et le rang (calculables) ne sont stockés nulle part ;
-l'équipe d'une soumission n'est pas stockée : elle se déduit du joueur (APPARTENIR) ;
-pays ne dépend que du participant : aucune dépendance transitive.
-6. Améliorations apportées
+Notre modèle respecte la **3FN** :
 
-Au-delà de l'énoncé, le MCD apporte :
+1. **1FN (Atomicité) :** Tous les attributs sont atomiques (aucune liste de valeurs dans un même champ) et chaque entité possède un identifiant unique.
+2. **2FN (Dépendance pleine à la clé) :** Toutes les entités disposent d'un identifiant simple (`id_...`). Aucun attribut non-clé ne peut donc dépendre d'une partie seulement de la clé primaire.
+3. **3FN (Absence de dépendance transitive) :** Aucun attribut non-clé ne dépend d'un autre attribut non-clé :
+   * Le nom du domaine est isolé dans `DOMAINE` et ne dépend pas de `EPREUVE`.
+   * L'événement d'un indice se déduit via `EPREUVE` et n'est pas dupliqué dans `INDICE`.
+   * L'équipe d'un joueur lors d'une soumission se déduit via l'association `appartenir` et n'est pas redondante dans `SOUMISSION`.
 
-Traçabilité des disqualifications : l'organisateur qui l'a prononcée est enregistré (DISQUALIFIER).
-Indices rattachés à l'inscription : un indice est débloqué par une équipe dans le cadre d'un événement précis (DEBLOQUER), avec sa date.
-Historique complet des tentatives : chaque soumission est conservée avec sa date exacte, ce qui permet aussi de calculer le départage des égalités.
-7. Dictionnaire de données
-Entité	Attribut	Type pressenti	Contraintes
-PARTICIPANT	id_participant	INT	identifiant
-	pseudo	VARCHAR(30)	unique, obligatoire
-	email	VARCHAR(100)	unique, obligatoire
-	mot_de_passe_hash	CHAR(64)	obligatoire
-	date_inscription	DATE / DATETIME	obligatoire
-	pays	VARCHAR(50)	facultatif
-JOUEUR	(id hérité)		sous-entité XT
-ORGANISATEUR	(id hérité)		sous-entité XT
-EQUIPE	id_equipe	INT	identifiant
-	nom	VARCHAR(50)	unique
-INSCRIPTION	id_inscription	INT	identifiant
-	date_inscription_evt	DATETIME	obligatoire
-EVENEMENT	id_evenement	INT	identifiant
-	nom	VARCHAR(100)	obligatoire
-	description	TEXT	
-	date_heure_debut	DATETIME	
-	date_heure_fin	DATETIME	> début
-EPREUVE	id_epreuve	INT	identifiant
-	titre	VARCHAR(100)	obligatoire
-	enonce	TEXT	obligatoire
-	difficulte	VARCHAR(10)	facile / moyen / difficile
-	points	INT	> 0
-	flag_hash	CHAR(64)	obligatoire
-DOMAINE	id_domaine	INT	identifiant
-	nom	VARCHAR(50)	unique
-INDICE	id_indice	INT	identifiant
-	texte	TEXT	obligatoire
-	cout_points	INT	≥ 0
-SOUMISSION	id_soumission	INT	identifiant
-	date_heure	DATETIME	obligatoire
-	flag_propose	VARCHAR(255)	obligatoire
-	est_valide	BOOLEAN	obligatoire
+---
 
-Propriétés portées par des associations : APPARTENIR.date_adhesion, DISQUALIFIER.date_disqualification, DISQUALIFIER.motif, DEBLOQUER.date_deblocage.
+## 5. Règles de gestion non exprimables dans le MCD
 
-8. Organisation du dépôt
-BDD_projet/
-├── README.md                  ← ce rapport
-└── Sujet1_CTF/
-    ├── MCD_CTF.png            ← capture du MCD
-    ├── MCD_CTF.svg            ← version vectorielle
-    ├── MCD_CTF.gv             ← source du MCD (Graphviz)
-    └── gen_mcd.py             ← script qui génère le .gv
+Certaines règles métiers ne peuvent pas être traduites par de simples cardinalités et seront implémentées en SQL (Partie 2) via des contraintes (`UNIQUE`, `CHECK`) ou des déclencheurs (`TRIGGER`) :
+
+| Règle | Description | Implémentation prévue (SQL) |
+| :--- | :--- | :--- |
+| **R1** | Une équipe compte au maximum 5 membres. | `TRIGGER` vérifiant le nombre de membres avant insertion. |
+| **R2** | Le capitaine fait obligatoirement partie de l'équipe qu'il crée. | Transaction SQL insérant l'équipe puis l'adhésion du capitaine. |
+| **R3** | `pseudo`, `email`, `nom_equipe` et `nom_domaine` sont uniques. | Contraintes `UNIQUE`. |
+| **R4** | Une équipe ne peut s'inscrire qu'une fois à un même événement. | Contrainte `UNIQUE (id_equipe, id_evenement)`. |
+| **R5** | La date de fin d'un événement est postérieure à sa date de début. | `CHECK (date_heure_fin > date_heure_debut)`. |
+| **R6** | La difficulté vaut uniquement `facile`, `moyen` ou `difficile`. | `CHECK (niveau_difficulte IN ('facile', 'moyen', 'difficile'))`. |
+| **R7** | Un joueur ne soumet que pour un événement où son équipe est inscrite. | `TRIGGER` de contrôle avant insertion dans `SOUMISSION`. |
+| **R8** | Une épreuve n'est comptabilisée qu'une fois par équipe. | Requête SQL (prise en compte de la 1ère validation par équipe/épreuve). |
+
+---
+
+## 6. Améliorations apportées
+
+Pour enrichir les fonctionnalités de la plateforme au-delà du strict minimum demandé :
+* **Traçabilité des disqualifications :** Enregistrement de l'organisateur à l'origine de la sanction pour assurer un suivi administratif en cas de litige.
+* **Horodatage précis des soumissions :** Conservation de la date et de l'heure exactes de chaque tentative afin de départager automatiquement les équipes ex æquo (celle ayant atteint son score en premier l'emporte).
+
+---
+
+## 7. Dictionnaire de données
+
+### Entités
+
+| Entité | Attribut | Type SQL pressenti | Contraintes / Remarques |
+| :--- | :--- | :--- | :--- |
+| **PARTICIPANT** | `id_participant` | `INT` | Identifiant (Clé primaire) |
+| | `pseudo` | `VARCHAR(30)` | Unique, obligatoire |
+| | `email` | `VARCHAR(100)` | Unique, obligatoire |
+| | `mdp_hache` | `CHAR(64)` | Obligatoire (empreinte SHA-256) |
+| | `date_inscription` | `DATETIME` | Obligatoire |
+| | `pays` | `VARCHAR(50)` | Facultatif |
+| **JOUEUR** | `id_joueur` | `INT` | Identifiant (lié à `PARTICIPANT`) |
+| **ORGANISATEUR** | `id_organisateur` | `INT` | Identifiant (lié à `PARTICIPANT`) |
+| **EQUIPE** | `id_equipe` | `INT` | Identifiant (Clé primaire) |
+| | `nom_equipe` | `VARCHAR(50)` | Unique, obligatoire |
+| **EVENEMENT** | `id_evenement` | `INT` | Identifiant (Clé primaire) |
+| | `nom_evenement` | `VARCHAR(100)` | Obligatoire |
+| | `description` | `TEXT` | Facultatif |
+| | `date_heure_debut` | `DATETIME` | Obligatoire |
+| | `date_heure_fin` | `DATETIME` | Obligatoire (`> date_heure_debut`) |
+| **EPREUVE** | `id_epreuve` | `INT` | Identifiant (Clé primaire) |
+| | `titre_epreuve` | `VARCHAR(100)` | Obligatoire |
+| | `enonce` | `TEXT` | Obligatoire |
+| | `niveau_difficulte` | `VARCHAR(15)` | `'facile'`, `'moyen'` ou `'difficile'` |
+| | `points` | `INT` | Obligatoire (`> 0`) |
+| | `flag_hache` | `CHAR(64)` | Obligatoire (empreinte SHA-256) |
+| **DOMAINE** | `id_domaine` | `INT` | Identifiant (Clé primaire) |
+| | `nom_domaine` | `VARCHAR(50)` | Unique, obligatoire |
+| **INDICE** | `id_indice` | `INT` | Identifiant relatif à `EPREUVE` |
+| | `texte_indice` | `TEXT` | Obligatoire |
+| | `cout_points` | `INT` | Obligatoire (`>= 0`) |
+| **SOUMISSION** | `id_soumission` | `INT` | Identifiant (Clé primaire) |
+| | `date_heure_soumission` | `DATETIME` | Obligatoire |
+| | `flag_propose` | `VARCHAR(255)` | Obligatoire |
+| | `resultat` | `BOOLEAN` | Obligatoire (`valide` / `invalide`) |
+| **DISQUALIFICATION** | `id_disqualification` | `INT` | Identifiant (Clé primaire) |
+| | `date_disqualification` | `DATETIME` | Obligatoire |
+| | `motif` | `TEXT` | Obligatoire |
+
+### Attributs portés par des associations
+
+| Association | Attribut | Type SQL pressenti | Contraintes / Remarques |
+| :--- | :--- | :--- | :--- |
+| **appartenir** | `date_rejoint` | `DATETIME` | Obligatoire (date d'entrée du joueur dans l'équipe) |
+| **s_inscrire** | `date_inscription` | `DATETIME` | Obligatoire (date d'inscription de l'équipe à l'événement) |
+| **debloquer** | `date_deblocage` | `DATETIME` | Obligatoire (date de déblocage de l'indice par l'équipe) |
+
+---
+
+<img width="2688" height="1512" alt="mcd_projet" src="https://github.com/user-attachments/assets/8f0d3db5-e21c-4e1d-b1e8-4e680f01ea9d" />
