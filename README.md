@@ -1,7 +1,7 @@
 # Projet XTI107 - Bases de données 1 : Concepts de base
 
 **Sujet n°1 : Plateforme Capture The Flag (CTF)**  
-**Membres du groupe :** *(à compléter : Nom Prénom, Nom Prénom)*
+**Membres du groupe :** *PAVIE Marie, LE DAUPHIN Ethan, BASTOS Matthias*
 
 ---
 
