@@ -33,7 +33,8 @@ La base de données doit gérer :
 
 Le MCD a été réalisé avec **Looping**. 
 
-![MCD du sujet CTF](Sujet1_CTF/MCD_CTF.png)
+<img width="1305" height="768" alt="image" src="https://github.com/user-attachments/assets/a947f94b-4026-4722-a4b8-19943ee3d1a1" />
+
 
 > **Lecture des cardinalités :** `0,n` (zéro à plusieurs), `1,n` (un à plusieurs), `0,1` (au plus un), `1,1` (exactement un). L'identifiant relatif `(R)` indique une dépendance identifiante (ex. : un indice dépend de son épreuve).
 
@@ -151,4 +152,3 @@ Pour enrichir les fonctionnalités de la plateforme au-delà du strict minimum d
 
 ---
 
-<img width="2688" height="1512" alt="mcd_projet" src="https://github.com/user-attachments/assets/8f0d3db5-e21c-4e1d-b1e8-4e680f01ea9d" />
