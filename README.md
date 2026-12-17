@@ -36,7 +36,7 @@ Le MCD a été réalisé avec **Looping**.
 <img width="1305" height="768" alt="image" src="https://github.com/user-attachments/assets/a947f94b-4026-4722-a4b8-19943ee3d1a1" />
 
 
-> **Lecture des cardinalités :** `0,n` (zéro à plusieurs), `1,n` (un à plusieurs), `0,1` (au plus un), `1,1` (exactement un). L'identifiant relatif `(R)` indique une dépendance identifiante (ex. : un indice dépend de son épreuve).
+
 
 ---
 
